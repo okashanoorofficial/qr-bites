@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 248 249 250;          /* #F8F9FA */
+    --foreground: 45 35 64;             /* #2D2340 aubergine ink */
+    --card: 255 255 255;
+    --card-foreground: 45 35 64;
+    --popover: 255 255 255;
+    --popover-foreground: 45 35 64;
+
+    --primary: 194 147 241;             /* #C293F1 Soft Lavender */
+    --primary-foreground: 45 35 64;
+    --secondary: 168 230 207;           /* #A8E6CF Mint Green */
+    --secondary-foreground: 45 35 64;
+    --accent: 255 107 107;              /* #FF6B6B Coral, CTA only */
+    --accent-foreground: 45 35 64;
+
+    --muted: 243 238 251;               /* #F3EEFB lavender wash */
+    --muted-foreground: 110 100 133;    /* #6E6485 */
+    --destructive: 214 48 69;           /* #D63045 */
+    --destructive-foreground: 255 255 255;
+
+    --border: 233 223 248;              /* #E9DFF8 */
+    --input: 233 223 248;
+    --ring: 194 147 241;
+
+    --radius: 1.5rem;                   /* 24px */
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply relative min-h-dvh bg-background font-sans text-foreground antialiased;
+    isolation: isolate;
+  }
+
+  /* Gradient mesh lives on a fixed pseudo-element: background-attachment: fixed is broken on iOS Safari. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(52rem 38rem at -8% -6%, rgb(var(--primary) / 0.28), transparent 62%),
+      radial-gradient(46rem 34rem at 108% 4%, rgb(var(--secondary) / 0.34), transparent 62%),
+      radial-gradient(44rem 32rem at 50% 108%, rgb(var(--accent) / 0.12), transparent 64%);
+  }
+
+  ::selection {
+    background-color: rgb(var(--primary) / 0.35);
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Printable QR sheets (Admin → Tables & QR → Print sheet). */
+@media print {
+  body::before {
+    display: none;
+  }
+  .qr-print-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

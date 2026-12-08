@@ -1,0 +1,98 @@
+// QR Bites — order ledger
+//
+// Prices are integer cents everywhere (`priceCents`, `totalCents`).
+// Floats near money always end with someone explaining a one-cent drift
+// to an accountant, so the schema simply never allows one.
+//
+// The local datasource is SQLite so a fresh clone runs with zero setup.
+// `Order.status` is a validated string here because SQLite has no enums;
+// every write goes through Zod in `src/lib/validations/` and the allowed
+// transitions live in `src/actions/order.actions.ts`. For production
+// Postgres, switch the provider below, restore the `OrderStatus` enum,
+// and point DATABASE_URL at the hosted database (see README).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// Kanban columns map to the first three values.
+/// SERVED drops a ticket off the board; CANCELLED keeps it for audit.
+model Table {
+  id        String   @id @default(cuid()) // Goes in the QR URL, so it isn't guessable like a sequential number
+  number    Int      @unique              // What staff and diners see
+  label     String?                       // "Patio 2", "Window Booth"
+  isActive  Boolean  @default(true)
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("tables")
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  emoji     String?
+  sortOrder Int        @default(0)
+  items     MenuItem[]
+
+  @@map("categories")
+}
+
+model MenuItem {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  priceCents  Int         // Integer cents, never floats
+  imageUrl    String?
+  isAvailable Boolean     @default(true)
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([categoryId, isAvailable])
+  @@map("menu_items")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  // Short number the kitchen calls out. Assigned inside the place-order
+  // transaction (max + 1) so it works identically on SQLite and Postgres.
+  ticketNumber    Int         @unique
+  tableId         String
+  table           Table       @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  status          String      @default("RECEIVED") // RECEIVED | PREPARING | READY | SERVED | CANCELLED
+  note            String?
+  totalCents      Int
+  items           OrderItem[]
+  statusChangedAt DateTime    @default(now()) // Drives the ticket timer on the KDS
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([status, createdAt]) // KDS board query
+  @@index([tableId, createdAt])
+  @@index([createdAt])         // Admin "today" stats
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String    @id @default(cuid())
+  orderId        String
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId     String?
+  menuItem       MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  nameSnapshot   String    // Frozen at order time so menu edits never rewrite history
+  unitPriceCents Int       // Frozen for the same reason
+  quantity       Int
+  note           String?
+
+  @@index([orderId])
+  @@map("order_items")
+}
