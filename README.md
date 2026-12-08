@@ -163,6 +163,8 @@ Optional:
 
 ## Put it online (client demo link)
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/okashanoorofficial/qr-bites)
+
 QR Bites is one long-running Node server with a SQLite file on disk, so a normal
 web service is the right home — **not** a static or serverless host. Two paths
 that work today:
