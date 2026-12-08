@@ -13,6 +13,7 @@
 set -eu
 
 PORT="${PORT:-3000}"
+DATABASE_URL="${DATABASE_URL:-}"
 
 case "$DATABASE_URL" in
   file:*) ;;
