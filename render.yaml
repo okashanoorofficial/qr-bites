@@ -1,0 +1,25 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Deploy: Render Dashboard → New + → Blueprint → pick this repo.
+# The free plan is perfect for a client demo. It sleeps after 15 minutes of
+# inactivity and its disk is ephemeral, so the demo data is re-seeded on every
+# restart. For a link you can leave running, use a paid instance with a disk
+# (see DEPLOY.md) or Railway.
+services:
+  - type: web
+    name: qr-bites
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: sh scripts/start-production.sh
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.20.0
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # Disposable demo database on the instance's own disk.
+      - key: DATABASE_URL
+        value: file:./prisma/prod.db

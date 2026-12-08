@@ -60,6 +60,7 @@ The print sheet (`docs/screenshots/13-print-sheet.png`) is what comes out of
 | `/admin/tables` | Manager | Create tables, copy links, activate/deactivate, **print the QR sheet** |
 | `GET /api/kitchen/orders` | Kitchen board | Orders snapshot (polled by SWR every 5s as a fallback) |
 | `GET /api/kitchen/stream` | Kitchen board | SSE push stream for instant ticket updates |
+| `GET /api/health` | Host / uptime check | `{ ok, tables, menuItems, openOrders }` — used by the Render health check |
 
 ## How ordering stays honest
 
@@ -84,7 +85,7 @@ One honest limitation: the in-process emitter only reaches clients connected to 
 | --- | --- |
 | Framework | Next.js 16 (App Router, React 19) |
 | Language | TypeScript strict, Zod validation at every boundary |
-| Database | Prisma 7 + SQLite locally (driver adapter), Postgres in production |
+| Database | Prisma 7 + SQLite through the better-sqlite3 driver adapter (the Postgres swap is documented in [DEPLOY.md](DEPLOY.md)) |
 | Styling | Tailwind CSS 3 with RGB-channel design tokens + shadcn-style UI primitives on Radix |
 | Motion | Framer Motion (springs, drag-to-dismiss cart sheet, layout-animated kanban) |
 | Kitchen realtime | SSE + SWR polling fallback |
@@ -140,6 +141,7 @@ qr-bites/
 | `pnpm build` / `pnpm start` | Production build (webpack, for native-module compatibility) / serve |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm setup` | Engine shim + `prisma generate` + migrate + seed — the one-command first run |
+| `pnpm start:prod` | Production entrypoint: migrate + seed only on a fresh database, then start the server (used by Render/Railway) |
 | `pnpm db:migrate` | Create/update the local SQLite database from migrations |
 | `pnpm db:seed` | Reset demo data (categories, menu, tables). **Clears existing orders.** |
 | `pnpm smoke` | Hit `/`, `/kitchen`, `/admin*`, and the orders API on a running server |
@@ -159,6 +161,26 @@ Optional:
 - `NEXT_PUBLIC_APP_URL` — set this in production if your host doesn't forward the original host header; printed QR codes are built from it.
 - Menu photos: remote image hosts must be allow-listed in `next.config.ts` under `images.remotePatterns` (Unsplash is allowed by default for the seed menu). Items without a photo render a clean placeholder tile.
 
+## Put it online (client demo link)
+
+QR Bites is one long-running Node server with a SQLite file on disk, so a normal
+web service is the right home — **not** a static or serverless host. Two paths
+that work today:
+
+- **Render (free, fastest)** — the repo ships `render.yaml`. Dashboard →
+  **New + → Blueprint** → pick the repo → Apply. Render builds, migrates, seeds,
+  and gives you an `onrender.com` URL. Free services sleep after 15 minutes and
+  reset demo data on restart, so open the link once before the client call.
+- **Railway (for a real restaurant)** — deploy from GitHub, add a volume at
+  `/data`, set `DATABASE_URL=file:/data/qr-bites.db`, generate a domain. Orders
+  and menu edits survive restarts.
+
+**Vercel / Netlify** are not a drop-in fit for this build: their functions have
+no persistent SQLite disk, and the kitchen push relies on one process. The
+serverless upgrade path (Postgres + shared pub/sub) is written down in
+[DEPLOY.md](DEPLOY.md), along with the full walkthrough, costs, custom domains,
+troubleshooting, and a five-minute pitch script.
+
 ## Production database (Postgres)
 
 The repo defaults to SQLite so a clone runs instantly. To move to Postgres (Neon, Supabase, RDS…):
@@ -168,7 +190,9 @@ The repo defaults to SQLite so a clone runs instantly. To move to Postgres (Neon
 3. Run `pnpm prisma migrate deploy` (or `migrate dev` while developing), then `pnpm db:seed`.
 4. Replace the driver-adapter client in `src/lib/prisma.ts` with a standard `PrismaClient` — or keep the adapter pattern with your host's driver.
 
-For Vercel: `pnpm install` runs `prisma generate` via `postinstall`, and the build command is the default `pnpm build`. Remember the realtime caveat above — serverless functions still get the 5-second polling fallback even when SSE can't hold a connection open.
+For Vercel/Netlify, see the serverless notes in [DEPLOY.md](DEPLOY.md) — the
+5-second polling fallback keeps the board usable, but the instant push and the
+SQLite file need a single process or a Postgres + Redis setup.
 
 ## Developing on Android / Termux
 
